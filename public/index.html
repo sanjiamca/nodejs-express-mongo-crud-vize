@@ -1,0 +1,155 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Node.js + Express + MongoDB CRUD</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { max-width: 850px; margin: 40px auto; padding: 0 16px; background: #f4f6f8; color: #222; }
+    h1 { text-align: center; }
+    form { background: #fff; padding: 20px; border-radius: 8px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; }
+    .form-buttons { grid-column: span 2; display: flex; gap: 10px; }
+    button { padding: 10px 16px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    .btn-save { background: #2563eb; color: #fff; }
+    .btn-cancel { background: #6b7280; color: #fff; display: none; }
+    .btn-edit { background: #f59e0b; color: #fff; padding: 6px 10px; }
+    .btn-delete { background: #dc2626; color: #fff; padding: 6px 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 24px; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    th, td { padding: 12px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+    th { background: #1f2937; color: #fff; }
+    .actions { display: flex; gap: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Öğrenci Kayıt Sistemi</h1>
+
+  <form id="ogrenciForm">
+    <input type="text" id="ad" placeholder="Ad" required />
+    <input type="text" id="soyad" placeholder="Soyad" required />
+    <input type="text" id="numara" placeholder="Öğrenci No" required />
+    <input type="text" id="bolum" placeholder="Bölüm" required />
+    <div class="form-buttons">
+      <button type="submit" id="submitBtn" class="btn-save">Ekle</button>
+      <button type="button" id="cancelBtn" class="btn-cancel">İptal</button>
+    </div>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Ad</th>
+        <th>Soyad</th>
+        <th>Öğrenci No</th>
+        <th>Bölüm</th>
+        <th>İşlemler</th>
+      </tr>
+    </thead>
+    <tbody id="tabloGovdesi"></tbody>
+  </table>
+
+  <script>
+    const API_URL = "/api/ogrenciler";
+    const form = document.getElementById("ogrenciForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const cancelBtn = document.getElementById("cancelBtn");
+    const tabloGovdesi = document.getElementById("tabloGovdesi");
+
+    let duzenlenecekId = null;
+
+    async function listele() {
+      const res = await fetch(API_URL);
+      const veriler = await res.json();
+      tabloGovdesi.innerHTML = "";
+
+      veriler.forEach((ogr) => {
+        const tr = document.createElement("tr");
+
+        const tdAd = document.createElement("td");
+        tdAd.textContent = ogr.ad;
+
+        const tdSoyad = document.createElement("td");
+        tdSoyad.textContent = ogr.soyad;
+
+        const tdNo = document.createElement("td");
+        tdNo.textContent = ogr.numara;
+
+        const tdBolum = document.createElement("td");
+        tdBolum.textContent = ogr.bolum;
+
+        const tdIslem = document.createElement("td");
+        tdIslem.className = "actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.textContent = "Düzenle";
+        editBtn.className = "btn-edit";
+        editBtn.onclick = () => duzenlemeModu(ogr);
+
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Sil";
+        delBtn.className = "btn-delete";
+        delBtn.onclick = () => sil(ogr._id);
+
+        tdIslem.append(editBtn, delBtn);
+        tr.append(tdAd, tdSoyad, tdNo, tdBolum, tdIslem);
+        tabloGovdesi.appendChild(tr);
+      });
+    }
+
+    function duzenlemeModu(ogr) {
+      duzenlenecekId = ogr._id;
+      document.getElementById("ad").value = ogr.ad;
+      document.getElementById("soyad").value = ogr.soyad;
+      document.getElementById("numara").value = ogr.numara;
+      document.getElementById("bolum").value = ogr.bolum;
+      submitBtn.textContent = "Güncelle";
+      cancelBtn.style.display = "inline-block";
+    }
+
+    function formuSifirla() {
+      duzenlenecekId = null;
+      form.reset();
+      submitBtn.textContent = "Ekle";
+      cancelBtn.style.display = "none";
+    }
+
+    cancelBtn.addEventListener("click", formuSifirla);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const veri = {
+        ad: document.getElementById("ad").value,
+        soyad: document.getElementById("soyad").value,
+        numara: document.getElementById("numara").value,
+        bolum: document.getElementById("bolum").value,
+      };
+
+      const url = duzenlenecekId ? `${API_URL}/${duzenlenecekId}` : API_URL;
+      const method = duzenlenecekId ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(veri),
+      });
+
+      if (res.ok) {
+        formuSifirla();
+        listele();
+      } else {
+        const hata = await res.json();
+        alert(hata.hata || "İşlem başarısız.");
+      }
+    });
+
+    async function sil(id) {
+      if (!confirm("Bu kaydı silmek istediğine emin misin?")) return;
+      const res = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      if (res.ok) listele();
+    }
+
+    listele();
+  </script>
+</body>
+</html>
